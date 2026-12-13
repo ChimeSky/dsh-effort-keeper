@@ -280,3 +280,47 @@ GET http://127.0.0.1:56470/effort-keeper/status
 | 9 | 手动 Default 不被旧档位覆盖 | 通过 |
 | 10 | 禁用插件恢复原生行为 | 通过 |
 | — | 界面显示与实际请求头一致 | 通过（三种情况均核对） |
+
+---
+
+## 10. DSH 0.3.0-rc.1 兼容性核对
+
+核对日期：2026-12-13  
+核对环境：DSH Desktop `0.3.0-rc.1`（运行中 Host）/ Node 26.15.0 / 插件 `1.0.6`
+
+### 10.1 被拒原因
+
+`1.0.5` 声明 `engines.dsh` 为 `>=0.2.1-rc.3 <0.3.0-0`。DSH 用 `semver.satisfies(runtime, range, { includePrerelease: true })` 判定，`0.3.0-rc.1` 不满足上界，插件管理器报 `incompatible-version` 并跳过该 bundle。用 DSH 自带的 semver 2.0.0 实测各范围：
+
+| 范围 | `0.2.1-rc.3` | `0.2.2-rc.5` | `0.3.0-rc.1` | `0.3.1` | `0.4.0-0` |
+|---|---|---|---|---|---|
+| `>=0.2.1-rc.3 <0.3.0-0`（1.0.5） | 接受 | 接受 | 拒绝 | 拒绝 | 拒绝 |
+| `>=0.2.1-rc.3 <0.4.0-0`（1.0.6） | 接受 | 接受 | 接受 | 接受 | 拒绝 |
+
+### 10.2 接口核对
+
+对照已安装版本的服务目录与源码：
+
+| 插件用法 | `0.3.0-rc.1` 中的状态 |
+|---|---|
+| `sessionController.selectModel` 装饰 | 存在，网关每次调用时动态取方法 |
+| `sessionProjections.stateOf(session, key)` | 已弃用，`1.0.6` 改为 `getProjections(session, [key]).values[key]` |
+| `modelSelection` 投影 | 视图为 `{ lastUsed, next }`，`next` 即 `pending ?? lastUsed`，与原读取等价 |
+| `sessionListMetadata` 投影 | 视图即状态，含 `blank` |
+| `storageDomain.open`、`llm.resolveModelInfo`、`agents`、`agentDefaultModel`、`agent/created` | 存在，形状一致 |
+| `webServer.register` | 存在，自 `0.2.2-rc.2` 起路由默认要求登录 |
+
+### 10.3 验证结果
+
+- `node --check` 三个源文件通过
+- `node --test tests/*.test.mjs`：21 通过，0 失败
+- 变异检查：把两处读取改回失效的旧读法后，只有“同模型改档位后保存”这 1 个测试失败，其余 20 个通过
+- `plugin_manager`：`list_bundles` 中 `dsh-effort-keeper@1.0.6` 不再带 `incompatible-version`
+- 安装：以本地目录链接安装，已安装的 `index.js`、`lib/*.js`、`cordis.patch.yml` 与工作区逐字节一致
+- 偏好文件 `effort_keeper.json` 在重装前后哈希一致
+- 运行中 Host：`include:effort-keeper` 的 fiber 状态为 `active`，未重启即已加载
+
+### 10.4 未验证项
+
+- `/effort-keeper/status` 需要页面登录 Cookie，本次未带凭据从外部请求，路由可达性未单独验证
+- 切换模型后恢复档位的界面端到端流程未在 `0.3.0-rc.1` 上重跑，第 2 节的记录来自 `0.2.1-rc.3`

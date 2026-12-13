@@ -1,6 +1,6 @@
 {
   "name": "dsh-effort-keeper",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Per-model reasoning-effort memory for DeepSeek Harness: remembers the last explicitly chosen effort for every provider/model pair and restores it when you switch back.",
   "keywords": [
     "dsh",
@@ -43,7 +43,7 @@
     }
   },
   "engines": {
-    "dsh": ">=0.2.1-rc.3 <0.3.0-0"
+    "dsh": ">=0.2.1-rc.3 <0.4.0-0"
   },
   "scripts": {
     "test": "node --test tests/*.test.mjs",
