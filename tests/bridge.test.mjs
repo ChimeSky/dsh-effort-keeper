@@ -78,17 +78,22 @@ function harness(options = {}) {
       },
     },
     sessionProjections: {
-      stateOf(_session, key) {
-        if (key === 'modelSelection') {
-          return current === null ? { lastUsed: null, pending: null } : { lastUsed: structuredClone(current), pending: null };
+      // Mirrors the DSH client views: `next` is `pending ?? lastUsed`, and the
+      // list-metadata view is its state.
+      getProjections(_session, keys) {
+        const values = {};
+        const selection = current === null ? null : structuredClone(current);
+        for (const key of keys) {
+          if (key === 'modelSelection') values[key] = { lastUsed: selection, next: selection };
+          if (key === 'sessionListMetadata') values[key] = { blank, lastPromptAt: null };
         }
-        if (key === 'sessionListMetadata') return { blank };
-        return undefined;
+        return { asOfSeq: 0, values, meta: {} };
       },
     },
     agentDefaultModel: {
       currentSelection() {
-        return current ?? { ...options.defaultSelection ?? SONNET };
+        // The real service reads the profile default, never the session choice.
+        return { ...options.defaultSelection ?? SONNET };
       },
     },
     effect(factory) {
@@ -150,7 +155,9 @@ test('model switch is rewritten to the saved effort in one native call', async (
 });
 
 test('manual effort change updates the stored value; Default is stored as null', async () => {
-  const h = harness({ current: { ...SONNET, reasoningEffort: 'medium' } });
+  // The global default names another model, so the same-model decision below
+  // can only come from the session projection.
+  const h = harness({ current: { ...SONNET, reasoningEffort: 'medium' }, defaultSelection: GEMINI });
   const bridge = await installEffortKeeper(h.ctx);
   await bridge.remember(SONNET.provider, SONNET.model, 'medium');
 
