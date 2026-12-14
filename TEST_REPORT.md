@@ -1,7 +1,7 @@
 # EffortKeeper 测试报告
 
-测试日期：2026-10-28  
-测试机型：Windows 11 / DSH Desktop `0.2.1-rc.3` / Node 24  
+测试日期：2026-10-28（`1.0.5` @ DSH `0.2.1-rc.3`）；2026-12-14（`1.1.1` @ DSH `0.3.0-rc.1`）  
+测试机型：Windows 11 / DSH Desktop `0.3.0-rc.1` / Node 24  
 测试配置：独立临时 `DSH_HOME` + 独立 `web` profile；使用真实 OpenRouter 路由：
 
 - `openrouter-custom` / `anthropic/claude-sonnet-5.5`
@@ -23,8 +23,8 @@ node --test tests/*.test.mjs
 结果：
 
 ```text
-tests 21
-pass 21
+tests 25
+pass 25
 fail 0
 ```
 
@@ -33,7 +33,7 @@ fail 0
 | 文件 | 覆盖点 |
 |---|---|
 | `tests/core.test.mjs` | Provider+Model 身份、状态 schema、Default=null、首访不恢复、Sonnet/Gemini/Opus 恢复、不支持档位、未知能力、显式档位优先、保存更新 |
-| `tests/bridge.test.mjs` | `selectModel` 装饰/原样恢复、一次调用完成恢复、手动修改落盘、Default 落盘、新会话恢复、已有会话不追溯、卸载关闭 domain、热重载不叠加装饰器 |
+| `tests/bridge.test.mjs` | `selectModel` 装饰/原样恢复、一次调用完成恢复、手动修改落盘、Default 落盘、新会话恢复、已有会话不追溯、卸载关闭 domain、热重载不叠加装饰器、v0.3.0 `agent.model.current()` / `turnBoundaryOf()` / `getProjections()` 路径与旧版兼容、抢占并发恢复 |
 
 其中重点断言：
 
@@ -226,36 +226,37 @@ Sonnet（存储中为 High）→ 界面 Default
 
 ---
 
-## 7. 实际 Desktop profile 安装
+## 7. 实际 Desktop profile 安装（DSH 0.3.0-rc.1）
 
 最终安装目标：`$DSH_HOME/profiles/desktop`。
 
 安装结果：
 
 ```text
-dsh-effort-keeper@1.0.5
-dependencies +1
-bundle list contains dsh-effort-keeper
+dsh-effort-keeper@1.1.1
+engines.dsh: >=0.3.0-0 <0.4.0-0
+bundle enabled: true (application: applied)
+fiberPhase: active
 All 15 install checks passed.
 ```
 
-安装后不重启 DSH，直接探测实际运行中的 Desktop Host：
+在独立的 DSH `0.3.0-rc.1` 临时 profile 上完成了真实 Playwright 端到端验证：
 
-```text
-GET http://127.0.0.1:56470/effort-keeper/status
-200 {"ok":true,"version":1,"persistence":"storage-domain",
-     "preferences":{"version":1,"preferences":{}},
-     "stats":{"restores":0,"saves":0,"unsupported":0,"failures":0},
-     "restoredSessions":4}
-```
+- Sonnet → High、切 Gemini → Medium、切回 Sonnet 恢复 High、切 Opus（首次）Default → Max、切回 Gemini Medium / Sonnet High、显式 Default 后切 Opus Max 再切回 Sonnet 保持 Default；
+- 新建空白会话自动恢复当前模型偏好（`Gemini 4 Argon Medium`）；
+- 重启 Host 后偏好从 `effort_keeper.json` 恢复，切到 Opus 自动恢复 `Max`；
+- 整个过程 Host 日志无 `sessionProjections.stateOf` 废弃警告。
 
-说明 Host 插件已经激活并注册了只读诊断路由；4 个空白会话被识别，但没有可恢复的偏好（用户尚未在 Desktop 里手动选择档位）。实际选择/恢复流程已在独立的等价 profile 中完成端到端验证。
+在运行中的 Desktop Host（`127.0.0.1:52347`）上探测路由：
+
+- `GET /effort-keeper/status` 返回 `401`（受 DSH 0.2.2+ WebServer `auth: 'required'` 保护，未登录请求拒绝而非 404）；
+- `GET /nonexistent-ek-check` 返回 `404`。
 
 ---
 
 ## 8. 已知限制
 
-1. **原生 last-used 默认仍会更新。** DSH 的 `sessionController.selectModel` 在实现中会异步调用 `agentDefaultModel.saveSelection(selected)`。EffortKeeper 不把全局默认当作存储，但它恢复一次档位仍会像用户手动选择一样更新这个原生默认。这是 DSH `0.2.1-rc.3` 的公共 API 行为，不是插件用全局默认模拟记忆。
+1. **原生 last-used 默认仍会更新。** DSH 的 `sessionController.selectModel` 在实现中会异步调用 `agentDefaultModel.saveSelection(selected)`。EffortKeeper 不把全局默认当作存储，但它恢复一次档位仍会像用户手动选择一样更新这个原生默认。这是 DSH `0.2.1-rc.3` ～ `0.3.0-rc.1` 的公共 API 行为，不是插件用全局默认模拟记忆。
 2. **装饰的是 Host 服务方法。** 不是 DOM 轮询，也不是核心文件补丁；但它依赖 `sessionController.selectModel` 在未来的 DSH 版本中继续存在。不兼容时插件会报错，不会发出非法档位。
 3. **已有会话不追溯。** 插件加载/重启时只对空白会话应用偏好；已有对话保持其选择。
 4. **没有独立设置页。** MVP 的开关就是插件管理器的启用/禁用；这避免为了一个布尔值增加前端状态同步风险。

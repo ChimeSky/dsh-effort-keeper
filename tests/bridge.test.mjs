@@ -21,6 +21,11 @@ function harness(options = {}) {
   const events = options.events ?? [];
   const agent = {
     id: sessionId,
+    model: options.omitAgentModel ? undefined : {
+      current() {
+        return current !== null ? structuredClone(current) : { ...options.defaultSelection ?? SONNET };
+      },
+    },
     session: {
       header: { id: sessionId },
       snapshotEvents: () => events,
@@ -59,6 +64,7 @@ function harness(options = {}) {
       warn() {},
       error() {},
     },
+    fiber: options.fiber ?? { assertActive() {} },
     sessionController: service,
     storageDomain: { open: async () => domain },
     llm: {
@@ -76,14 +82,37 @@ function harness(options = {}) {
       list() {
         return [agent];
       },
+      ...options.legacyApi ? {} : {
+        turnBoundaryOf() {
+          return blank
+            ? { openTurnStartSeq: null, lastTurn: 0 }
+            : { openTurnStartSeq: null, lastTurn: 1 };
+        },
+      },
     },
-    sessionProjections: {
+    sessionProjections: options.legacyApi ? {
       stateOf(_session, key) {
         if (key === 'modelSelection') {
           return current === null ? { lastUsed: null, pending: null } : { lastUsed: structuredClone(current), pending: null };
         }
         if (key === 'sessionListMetadata') return { blank };
         return undefined;
+      },
+    } : {
+      getProjections(_session, keys) {
+        const list = Array.isArray(keys) ? keys : [...keys];
+        const values = {};
+        if (list.includes('modelSelection')) {
+          const sel = current === null ? null : structuredClone(current);
+          values.modelSelection = { lastUsed: sel, next: sel };
+        }
+        if (list.includes('sessionListMetadata')) {
+          values.sessionListMetadata = { blank };
+        }
+        return { asOfSeq: 0, values, meta: {} };
+      },
+      stateOf() {
+        throw new Error('deprecated sessionProjections.stateOf must not be called on DSH 0.3.0+');
       },
     },
     agentDefaultModel: {
@@ -229,5 +258,87 @@ test('hot reload swaps bridges without stacking decorators', async () => {
   await second.dispose();
   assert.equal(h.service.selectModel, h.originalMethod, 'the inherited original is restored');
   await first.dispose();
+  assert.equal(h.service.selectModel, h.originalMethod);
+});
+
+test('v0.3.0 getProjections fallback works without agent.model or deprecated stateOf', async () => {
+  const h = harness({
+    omitAgentModel: true,
+    current: { ...SONNET, reasoningEffort: 'high' },
+    blank: true,
+    initialState: {
+      version: 1,
+      preferences: { 'openrouter-custom::google/gemini-4-argon': 'medium' },
+    },
+  });
+  const bridge = await installEffortKeeper(h.ctx);
+  const result = await h.service.selectModel({ sessionId: 'session-test', ...GEMINI });
+  assert.equal(result.selected.reasoningEffort, 'medium');
+  await h.dispose();
+  assert.equal(bridge.disposed, true);
+});
+
+test('legacy stateOf fallback remains intact when v0.3.0 APIs are absent', async () => {
+  const h = harness({
+    omitAgentModel: true,
+    legacyApi: true,
+    current: { ...SONNET, reasoningEffort: 'high' },
+    blank: true,
+    initialState: {
+      version: 1,
+      preferences: { 'openrouter-custom::anthropic/claude-opus-5.5': 'max' },
+    },
+  });
+  const bridge = await installEffortKeeper(h.ctx);
+  const result = await h.service.selectModel({ sessionId: 'session-test', ...OPUS });
+  assert.equal(result.selected.reasoningEffort, 'max');
+  await h.dispose();
+  assert.equal(bridge.disposed, true);
+});
+
+test('user switch supersedes pending scheduled restore for a new agent', async () => {
+  const h = harness({
+    current: { ...SONNET },
+    blank: true,
+    defaultSelection: SONNET,
+    initialState: {
+      version: 1,
+      preferences: {
+        'openrouter-custom::anthropic/claude-sonnet-5.5': 'high',
+        'openrouter-custom::google/gemini-4-argon': 'medium',
+      },
+    },
+  });
+  // Do not auto-restore at startup; trigger agent/created after.
+  h.ctx.agents.list = () => [];
+  const bridge = await installEffortKeeper(h.ctx);
+  const newAgent = {
+    id: 'session-new',
+    model: { current: () => h.current ?? { ...SONNET } },
+    session: { header: { id: 'session-new' }, snapshotEvents: () => [] },
+  };
+  const origGet = h.ctx.agents.get;
+  h.ctx.agents.get = (id) => (id === 'session-new' ? newAgent : origGet(id));
+
+  await h.fire('agent/created', { agent: newAgent, source: 'create' });
+  await h.service.selectModel({ sessionId: 'session-new', ...GEMINI });
+  await new Promise((resolve) => setTimeout(resolve, 25));
+
+  assert.equal(h.calls.length, 1);
+  assert.deepEqual(h.calls[0], { sessionId: 'session-new', ...GEMINI, reasoningEffort: 'medium' });
+  await h.dispose();
+  assert.equal(bridge.disposed, true);
+});
+
+test('installEffortKeeper closes opened domain if fiber became inactive', async () => {
+  const h = harness({
+    fiber: {
+      assertActive() {
+        throw new Error('fiber disposed');
+      },
+    },
+  });
+  await assert.rejects(() => installEffortKeeper(h.ctx), /fiber disposed/);
+  assert.equal(h.domain.closed, true);
   assert.equal(h.service.selectModel, h.originalMethod);
 });

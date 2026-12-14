@@ -14,8 +14,8 @@ EffortKeeper is a standalone **Host plugin** for [DeepSeek Harness (DSH)](https:
 The plugin remembers the last effort you explicitly chose for each **provider ID + model ID** pair, and restores it with the **same native selection call** when you switch back. You keep using DSH's own model picker and effort menu — no extra page, no save button.
 
 - Package: `dsh-effort-keeper`
-- Version: `1.0.5`
-- Verified runtime: DSH Desktop `0.2.1-rc.3` (Windows)
+- Version: `1.1.1`
+- Verified runtime: DSH Desktop `0.3.0-rc.1` (Windows; supports `>=0.3.0-0 <0.4.0-0`)
 - Dependencies: none (Node standard library and services DSH already provides)
 
 ---
@@ -44,13 +44,13 @@ DSH's model catalogue lives on the client side (`@deepseek-ai/dsh-client-ui-mode
 ```text
 Client model menu → session.selectModel (Remote)
                   → ctx.sessionController.selectModel(request)
-                  → resolveCallConfig + session.append('model/selection')
+                  → resolveCallConfig + agent.model.select(selected)
 ```
 
 So EffortKeeper ships no second picker and touches no DOM. It decorates the **single entry point** `ctx.sessionController.selectModel`:
 
 1. The user clicks a model or an effort; the native call is sent as usual.
-2. The decorator reads the session's `modelSelection` projection.
+2. The decorator reads the session's current selection (preferring DSH 0.3.0+ `agent.model.current()` / `ctx.sessionProjections.getProjections`, with a legacy fallback).
 3. If this is a model switch and the target model has a saved effort, it replaces `reasoningEffort` in the same request object before running the native implementation.
 4. The native implementation runs exactly once — the UI never shows a wrong effort and is not corrected by a second call.
 5. If this is an effort change on the same model, it lets the native call succeed first, then persists the user's choice.
@@ -102,8 +102,8 @@ The file is a separate domain file. It does not overwrite providers, model defin
 ### 4.1 Prerequisites
 
 1. Quit DSH Desktop completely (including the tray icon).
-2. DSH version within `>=0.2.1-rc.3 <0.3.0-0`.
-3. Either use the bundled `vendor/dsh-effort-keeper-1.0.5.tgz`, or build it first:
+2. DSH version within `>=0.3.0-0 <0.4.0-0` (covers all `0.3.0` prereleases, `0.3.0` stable, and `0.3.x`; if you are still on DSH `0.2.x`, install `v1.0.5`).
+3. Either use the bundled `vendor/dsh-effort-keeper-1.1.1.tgz`, or build it first:
 
 ```powershell
 pnpm pack --pack-destination vendor
@@ -115,7 +115,7 @@ pnpm pack --pack-destination vendor
 # Windows default install location; adjust to your own DSH install
 $dsh = '<DSH install>\resources\runtime\cli\bin\dsh.cmd'
 & $dsh plugin --profile desktop add `
-  '<repo>\vendor\dsh-effort-keeper-1.0.5.tgz'
+  '<repo>\vendor\dsh-effort-keeper-1.1.1.tgz'
 ```
 
 The CLI adds the package to the profile dependencies and `dsh.profile.bundles`, and lets DSH's own pnpm install it. `tools/install.ps1` wraps the same steps:
@@ -230,7 +230,7 @@ effort-keeper/
 ├── icon.svg                 Original icon
 ├── tests/
 │   ├── core.test.mjs        13 pure-logic tests
-│   └── bridge.test.mjs      8 bridge/lifecycle tests
+│   └── bridge.test.mjs      12 bridge/lifecycle tests
 ├── tools/
 │   ├── build-vendor.mjs     Pack helper
 │   ├── install.ps1          Install / uninstall / verify
@@ -253,7 +253,7 @@ To turn memory off, just disable the plugin; nothing else is affected.
 
 ## 9. Known limitations
 
-1. **DSH still updates the global default.** `sessionController.selectModel` is designed to "save the session choice + save the default in the background". EffortKeeper does not treat the global default as storage, but a restore updates it exactly like a manual choice. That is the public API semantics of DSH `0.2.1-rc.3`.
+1. **DSH still updates the global default.** `sessionController.selectModel` is designed to "save the session choice + save the default in the background". EffortKeeper does not treat the global default as storage, but a restore updates it exactly like a manual choice. That is the public API semantics of DSH `0.2.1-rc.3` – `0.3.0-rc.1`.
 2. **Host method decoration.** The plugin wraps a public service method instead of patching source. If a future DSH version changes the signature or existence of `sessionController.selectModel`, the plugin fails loudly rather than silently corrupting a session. Re-run the tests before a major upgrade.
 3. **Existing sessions are not retroactive.** On install or restart, preferences are applied only to blank sessions with no committed turn; conversations already underway keep their historical choice.
 4. **Undeclared efforts are not sent.** A saved effort the model no longer advertises is ignored with a non-intrusive debug log; the preference is kept for when the capability returns.

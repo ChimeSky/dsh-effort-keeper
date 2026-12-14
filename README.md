@@ -15,8 +15,8 @@ EffortKeeper 是一个独立安装的 DeepSeek Harness（DSH）Host 插件，用
 
 - 项目名：`dsh-effort-keeper`
 - 中文名：推理档位记忆器
-- 当前版本：`1.0.5`
-- 已验证运行时：DSH Desktop `0.2.1-rc.3`（Windows）
+- 当前版本：`1.1.1`
+- 已验证运行时：DSH Desktop `0.3.0-rc.1`（Windows，兼容 `>=0.3.0-0 <0.4.0-0`）
 - 依赖：无（只使用 Node 标准库和 DSH 已提供的服务）
 
 ---
@@ -45,13 +45,13 @@ EffortKeeper 是一个独立安装的 DeepSeek Harness（DSH）Host 插件，用
 ```text
 Client 模型菜单 → session.selectModel (Remote)
                  → ctx.sessionController.selectModel(request)
-                 → resolveCallConfig + session.append('model/selection')
+                 → resolveCallConfig + agent.model.select(selected)
 ```
 
 因此 EffortKeeper 不另做一套选择器，也不操作 DOM，而是在 Host 侧装饰**唯一入口** `ctx.sessionController.selectModel`：
 
 1. 用户点击模型或档位时，原生调用照常发出；
-2. 装饰器读取当前会话投影 `modelSelection`；
+2. 装饰器读取当前会话选择（优先使用 DSH 0.3.0+ 的 `agent.model.current()` / `ctx.sessionProjections.getProjections`，并兼容旧版）；
 3. 如果是模型切换，且目标模型有已保存档位，则在同一请求对象中替换 `reasoningEffort` 后再执行原生实现；
 4. 原生实现只执行一次，界面不会先显示错误档位再被第二次调用纠正；
 5. 如果是同一模型下的档位变化，先让原生实现成功，再持久化用户选择。
@@ -106,8 +106,8 @@ DSH 的 storage domain 会在 `$DSH_HOME/storages/effort_keeper.json` 生成如�
 ### 4.1 准备
 
 1. 完整退出 DSH Desktop（托盘也退出）。
-2. 确认 DSH 版本在 `>=0.2.1-rc.3 <0.3.0-0`。
-3. 使用本仓库的 `vendor/dsh-effort-keeper-1.0.5.tgz`，或先重新打包：
+2. 确认 DSH 版本在 `>=0.3.0-0 <0.4.0-0`（覆盖 `0.3.0` 全系列预览版、正式版及 `0.3.x`；若仍使用 DSH `0.2.x`，请安装 `v1.0.5`）。
+3. 使用本仓库的 `vendor/dsh-effort-keeper-1.1.1.tgz`，或先重新打包：
 
 ```powershell
 pnpm pack --pack-destination vendor
@@ -119,14 +119,14 @@ pnpm pack --pack-destination vendor
 # 把 <DSH 安装目录> 换成本机的 DSH 安装路径，把 <repo> 换成插件仓库路径
 $dsh = '<DSH 安装目录>\resources\runtime\cli\bin\dsh.cmd'
 & $dsh plugin --profile desktop add `
-  '<repo>\vendor\dsh-effort-keeper-1.0.5.tgz'
+  '<repo>\vendor\dsh-effort-keeper-1.1.1.tgz'
 ```
 
-也可以直接从 GitHub 安装（纯 JS 包，无需构建，已钉在 `v1.0.5` tag）：
+也可以直接从 GitHub 安装（纯 JS 包，无需构建，已钉在 `v1.1.1` tag）：
 
 ```powershell
 & $dsh plugin --profile desktop add `
-  'github:ChimeSky/dsh-effort-keeper#v1.0.5'
+  'github:ChimeSky/dsh-effort-keeper#v1.1.1'
 ```
 
 CLI 会把包加入 profile 依赖和 `dsh.profile.bundles`，并由 DSH 自己的 pnpm 安装。也可以用 `tools/install.ps1`：
@@ -241,7 +241,7 @@ EffortKeeper/
 ├── icon.svg                 原创新图标
 ├── tests/
 │   ├── core.test.mjs        13 个纯逻辑测试
-│   └── bridge.test.mjs      8 个桥接/生命周期测试
+│   └── bridge.test.mjs      12 个桥接/生命周期测试
 ├── tools/
 │   ├── build-vendor.mjs     打包
 │   ├── install.ps1          安装/卸载/校验
@@ -264,7 +264,7 @@ MVP 没有独立设置页，优先把行为合并进原生选择器。启用/禁
 
 ## 9. 已知限制
 
-1. **DSH 原生会更新全局默认**：`sessionController.selectModel` 的设计就是“保存 Session 选择 + 后台保存默认”。EffortKeeper 不把全局默认当作存储，但恢复动作仍会像手动选择一样更新它。这是 DSH `0.2.1-rc.3` 的公共 API 语义。
+1. **DSH 原生会更新全局默认**：`sessionController.selectModel` 的设计就是“保存 Session 选择 + 后台保存默认”。EffortKeeper 不把全局默认当作存储，但恢复动作仍会像手动选择一样更新它。这是 DSH `0.2.1-rc.3` ～ `0.3.0-rc.1` 的公共 API 语义。
 2. **Host 方法装饰**：插件包装的是公开服务方法，而不是修改源码。DSH 若在未来版本改变 `sessionController.selectModel` 的签名/存在性，插件会明确失败，不会静默写坏会话。升级大版本前请重新跑测试。
 3. **已有会话不追溯**：插件安装或重启时只对“没有已提交 turn”的空白会话应用偏好；已经有对话的会话保持其历史选择。
 4. **不发送未声明档位**：模型当前未声明的已保存档位会被忽略并记录非侵入式 debug 日志；原偏好保留，等模型能力恢复后仍可使用。
