@@ -1,7 +1,7 @@
 # EffortKeeper 测试报告
 
-测试日期：2026-10-28（`1.0.5` @ DSH `0.2.1-rc.3`）；2026-12-14（`1.1.1` @ DSH `0.3.0-rc.1`）  
-测试机型：Windows 11 / DSH Desktop `0.3.0-rc.1` / Node 24  
+测试日期：2026-10-28（`1.0.5` @ DSH `0.2.1-rc.3`）；2026-12-14（`1.1.1` @ DSH `0.3.0-rc.1`）；2026-12-26（`1.1.2` @ DSH `0.4.0-alpha.2`）  
+测试机型：Windows 11 / DSH Desktop `0.4.0-alpha.2` / Node 24  
 测试配置：独立临时 `DSH_HOME` + 独立 `web` profile；使用真实 OpenRouter 路由：
 
 - `openrouter-custom` / `anthropic/claude-sonnet-5.5`
@@ -226,15 +226,15 @@ Sonnet（存储中为 High）→ 界面 Default
 
 ---
 
-## 7. 实际 Desktop profile 安装（DSH 0.3.0-rc.1）
+## 7. 实际 Desktop profile 安装（DSH 0.3.0-rc.1 ～ 0.4.0-alpha.2）
 
 最终安装目标：`$DSH_HOME/profiles/desktop`。
 
 安装结果：
 
 ```text
-dsh-effort-keeper@1.1.1
-engines.dsh: >=0.3.0-0 <0.4.0-0
+dsh-effort-keeper@1.1.2
+engines.dsh: >=0.3.0-0 <0.5.0-0
 bundle enabled: true (application: applied)
 fiberPhase: active
 All 15 install checks passed.
@@ -256,7 +256,7 @@ All 15 install checks passed.
 
 ## 8. 已知限制
 
-1. **原生 last-used 默认仍会更新。** DSH 的 `sessionController.selectModel` 在实现中会异步调用 `agentDefaultModel.saveSelection(selected)`。EffortKeeper 不把全局默认当作存储，但它恢复一次档位仍会像用户手动选择一样更新这个原生默认。这是 DSH `0.2.1-rc.3` ～ `0.3.0-rc.1` 的公共 API 行为，不是插件用全局默认模拟记忆。
+1. **原生 last-used 默认仍会更新。** DSH 的 `sessionController.selectModel` 在实现中会异步调用 `agentDefaultModel.saveSelection(selected)`。EffortKeeper 不把全局默认当作存储，但它恢复一次档位仍会像用户手动选择一样更新这个原生默认。这是 DSH `0.2.1-rc.3` ～ `0.4.0-alpha.2` 的公共 API 行为，不是插件用全局默认模拟记忆。
 2. **装饰的是 Host 服务方法。** 不是 DOM 轮询，也不是核心文件补丁；但它依赖 `sessionController.selectModel` 在未来的 DSH 版本中继续存在。不兼容时插件会报错，不会发出非法档位。
 3. **已有会话不追溯。** 插件加载/重启时只对空白会话应用偏好；已有对话保持其选择。
 4. **没有独立设置页。** MVP 的开关就是插件管理器的启用/禁用；这避免为了一个布尔值增加前端状态同步风险。
