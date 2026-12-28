@@ -28,5 +28,8 @@ jobs:
           node --check lib/bridge.js
       - name: Unit tests
         run: node --test tests/*.test.mjs
-      - name: Package manifest is installable
-        run: node -e "const p=require('./package.json'); if(!p.dsh?.bundle?.patch) throw new Error('missing dsh.bundle.patch'); if(!p.engines?.dsh) throw new Error('missing engines.dsh'); console.log('manifest ok', p.name, p.version)"
+      # The plugin declares no dsh compatibility range: neither `engines.dsh`
+      # nor a `@deepseek-ai/dsh*` peerDependency. dsh then evaluates the
+      # manifest as "no requirements" and never blocks loading.
+      - name: Package manifest is installable and declares no dsh version range
+        run: node -e "const p=require('./package.json'); if(!p.dsh?.bundle?.patch) throw new Error('missing dsh.bundle.patch'); if(p.engines?.dsh) throw new Error('unexpected engines.dsh: '+p.engines.dsh); const peers=Object.keys(p.peerDependencies??{}).filter(n=>n==='@deepseek-ai/dsh'||n.startsWith('@deepseek-ai/dsh-')); if(peers.length) throw new Error('unexpected dsh peerDependencies: '+peers.join(', ')); console.log('manifest ok', p.name, p.version, '- no dsh version range declared')"

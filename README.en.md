@@ -14,8 +14,9 @@ EffortKeeper is a standalone **Host plugin** for [DeepSeek Harness (DSH)](https:
 The plugin remembers the last effort you explicitly chose for each **provider ID + model ID** pair, and restores it with the **same native selection call** when you switch back. You keep using DSH's own model picker and effort menu — no extra page, no save button.
 
 - Package: `dsh-effort-keeper`
-- Version: `1.1.2`
-- Verified runtime: DSH Desktop `0.4.0-alpha.2` (Windows; supports `>=0.3.0-0 <0.5.0-0`)
+- Version: `1.1.3`
+- Verified runtime: DSH Desktop `0.4.0-alpha.2` (Windows)
+- Compatibility declaration: none — the manifest carries no `engines.dsh` and no dsh-related `peerDependencies`, so loading is not limited by a version range; capability differences are handled by runtime detection
 - Dependencies: none (Node standard library and services DSH already provides)
 
 ---
@@ -102,8 +103,8 @@ The file is a separate domain file. It does not overwrite providers, model defin
 ### 4.1 Prerequisites
 
 1. Quit DSH Desktop completely (including the tray icon).
-2. DSH version within `>=0.3.0-0 <0.5.0-0` (covers `0.3.x`, all `0.4.0` prereleases, `0.4.0` stable, and `0.4.x`; if you are still on DSH `0.2.x`, install `v1.0.5`).
-3. Either use the bundled `vendor/dsh-effort-keeper-1.1.2.tgz`, or build it first:
+2. This plugin **declares no dsh compatibility version range** (its manifest carries no `engines.dsh` and no dsh-related `peerDependencies`), so loading is not limited by a version range; the plugin probes for the current effort at runtime, in the order `agent.model.current()` → `sessionProjections.getProjections` → the session read-only view. If you are still on DSH `0.2.x`, install `v1.0.5` (that release uses the older probing path).
+3. Either use the bundled `vendor/dsh-effort-keeper-1.1.3.tgz`, or build it first:
 
 ```powershell
 pnpm pack --pack-destination vendor
@@ -115,7 +116,7 @@ pnpm pack --pack-destination vendor
 # Windows default install location; adjust to your own DSH install
 $dsh = '<DSH install>\resources\runtime\cli\bin\dsh.cmd'
 & $dsh plugin --profile desktop add `
-  '<repo>\vendor\dsh-effort-keeper-1.1.2.tgz'
+  '<repo>\vendor\dsh-effort-keeper-1.1.3.tgz'
 ```
 
 The CLI adds the package to the profile dependencies and `dsh.profile.bundles`, and lets DSH's own pnpm install it. `tools/install.ps1` wraps the same steps:

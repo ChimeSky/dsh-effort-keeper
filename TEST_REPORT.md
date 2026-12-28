@@ -1,6 +1,6 @@
 # EffortKeeper 测试报告
 
-测试日期：2026-10-28（`1.0.5` @ DSH `0.2.1-rc.3`）；2026-12-14（`1.1.1` @ DSH `0.3.0-rc.1`）；2026-12-26（`1.1.2` @ DSH `0.4.0-alpha.2`）  
+测试日期：2026-10-28（`1.0.5` @ DSH `0.2.1-rc.3`）；2026-12-14（`1.1.1` @ DSH `0.3.0-rc.1`）；2026-12-26（`1.1.2` @ DSH `0.4.0-alpha.2`）；2026-12-29（`1.1.3`：仅包元数据改声明，不含运行时改动；`node --test` 25 项通过）  
 测试机型：Windows 11 / DSH Desktop `0.4.0-alpha.2` / Node 24  
 测试配置：独立临时 `DSH_HOME` + 独立 `web` profile；使用真实 OpenRouter 路由：
 
@@ -239,6 +239,8 @@ bundle enabled: true (application: applied)
 fiberPhase: active
 All 15 install checks passed.
 ```
+
+> 上面的 `engines.dsh` 是 `1.1.2` 安装当时的实际输出。此后包元数据**不再声明 dsh 兼容版本区间**（无 `engines.dsh`、无 dsh 相关 `peerDependencies`），加载不再受版本区间限制。
 
 在独立的 DSH `0.3.0-rc.1` 临时 profile 上完成了真实 Playwright 端到端验证：
 

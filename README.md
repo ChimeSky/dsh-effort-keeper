@@ -15,8 +15,9 @@ EffortKeeper 是一个独立安装的 DeepSeek Harness（DSH）Host 插件，用
 
 - 项目名：`dsh-effort-keeper`
 - 中文名：推理档位记忆器
-- 当前版本：`1.1.2`
-- 已验证运行时：DSH Desktop `0.4.0-alpha.2`（Windows，兼容 `>=0.3.0-0 <0.5.0-0`）
+- 当前版本：`1.1.3`
+- 已验证运行时：DSH Desktop `0.4.0-alpha.2`（Windows）
+- 兼容版本声明：无（包元数据不含 `engines.dsh`，也不含 dsh 相关的 `peerDependencies`，加载不受版本区间限制；能力差异由运行期探测适配）
 - 依赖：无（只使用 Node 标准库和 DSH 已提供的服务）
 
 ---
@@ -106,8 +107,8 @@ DSH 的 storage domain 会在 `$DSH_HOME/storages/effort_keeper.json` 生成如�
 ### 4.1 准备
 
 1. 完整退出 DSH Desktop（托盘也退出）。
-2. 确认 DSH 版本在 `>=0.3.0-0 <0.5.0-0`（覆盖 `0.3.x` 与 `0.4.0` 全系列预览版、正式版及 `0.4.x`；若仍使用 DSH `0.2.x`，请安装 `v1.0.5`）。
-3. 使用本仓库的 `vendor/dsh-effort-keeper-1.1.2.tgz`，或先重新打包：
+2. 本插件**不声明 dsh 兼容版本区间**（包元数据不含 `engines.dsh`，也不含 dsh 相关的 `peerDependencies`），加载不受版本区间限制；插件读取当前档位的方式按 `agent.model.current()` → `sessionProjections.getProjections` → 会话只读视图的顺序在运行期探测。若仍使用 DSH `0.2.x`，请安装 `v1.0.5`（该版本走的是旧版探测路径）。
+3. 使用本仓库的 `vendor/dsh-effort-keeper-1.1.3.tgz`，或先重新打包：
 
 ```powershell
 pnpm pack --pack-destination vendor
@@ -119,14 +120,14 @@ pnpm pack --pack-destination vendor
 # 把 <DSH 安装目录> 换成本机的 DSH 安装路径，把 <repo> 换成插件仓库路径
 $dsh = '<DSH 安装目录>\resources\runtime\cli\bin\dsh.cmd'
 & $dsh plugin --profile desktop add `
-  '<repo>\vendor\dsh-effort-keeper-1.1.2.tgz'
+  '<repo>\vendor\dsh-effort-keeper-1.1.3.tgz'
 ```
 
-也可以直接从 GitHub 安装（纯 JS 包，无需构建，已钉在 `v1.1.2` tag）：
+也可以直接从 GitHub 安装（纯 JS 包，无需构建，已钉在 `v1.1.3` tag）：
 
 ```powershell
 & $dsh plugin --profile desktop add `
-  'github:ChimeSky/dsh-effort-keeper#v1.1.2'
+  'github:ChimeSky/dsh-effort-keeper#v1.1.3'
 ```
 
 CLI 会把包加入 profile 依赖和 `dsh.profile.bundles`，并由 DSH 自己的 pnpm 安装。也可以用 `tools/install.ps1`：
